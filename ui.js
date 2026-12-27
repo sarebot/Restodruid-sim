@@ -1,10 +1,10 @@
 'use strict';
 {
-const VERSION = '0.6';
+const VERSION = '0.7';
 const $ = id => document.getElementById(id), D = globalThis.DATA, HS = self.HealSim, KEY = 'restosim-v1';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const sg = (n, d = 1) => (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(d), mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-const TABS = [['gear', 'Character'], ['talents', 'Talents'], ['buffs', 'Buffs'], ['rotation', 'Rotation'], ['results', 'Results'], ['values', 'Stat values'], ['wh', 'Vs Wowhead'], ['about', 'About']];
+const TABS = [['gear', 'Character'], ['sets', 'Tier sets'], ['talents', 'Talents'], ['buffs', 'Buffs'], ['rotation', 'Rotation'], ['results', 'Results'], ['values', 'Stat values'], ['wh', 'Vs Wowhead'], ['about', 'About']];
 const SLOTS = [['head', 'Head'], ['neck', 'Neck'], ['shoulder', 'Shoulders'], ['back', 'Back'], ['chest', 'Chest'], ['wrist', 'Wrists'], ['weapon', 'Weapon'], ['offhand', 'Off hand'], ['idol', 'Idol'], ['hands', 'Hands'], ['waist', 'Waist'], ['legs', 'Legs'], ['feet', 'Feet'], ['finger1', 'Ring 1'], ['finger2', 'Ring 2'], ['trinket1', 'Trinket 1'], ['trinket2', 'Trinket 2']];
 const kind = s => s.replace(/\d$/, ''), ITEM = new Map(D.items.map(i => [i.i, i])), STN = ['healing', 'intellect', 'spirit', 'mana per 5 s', 'crit', 'haste'], SK = ['hp', 'int', 'spi', 'mp5', 'crit', 'haste'];
 const FXT = { dragon: '3% chance per cast: +150 Spirit for 15 s', serenity: 'Use: +72 Spirit for 15 s', burst: 'Use: spells cost 150 less for 10 s', wind: 'Use: 63 mana a second for 10 s', mindtap: 'Use: 1,250 mana over 10 s', sigil: 'Use: 400 mana, every 3 min', recomb: 'Use: 228 to 380 mana, every 5 min (Engineering)', synthesis: 'Heal-over-time casts cut Swiftmend\'s cooldown by 1 s', swiftness: 'Swiftmend cooldown −3 s', mushroom: 'Spirit +5%', idolrejuv: 'Regrowth\'s first heal +5% on targets with Rejuvenation' };
@@ -20,7 +20,7 @@ const LIST = [{ spell: 'sm', max: 0, every: 25, manaAbove: 0 }, { spell: 'wg3', 
 const mostGear = () => { const m = D.most, one = s => (m[s] || [0])[0], en = {}; for (const s in D.ench) en[s] = D.ench[s][0].i; const g = {};
   for (const [s] of SLOTS) { const k = kind(s), id = /2$/.test(s) ? m[k][1] : one(k); g[s] = [id, en[k] || 0]; } return g; };
 const topGear = () => { const g = {}, n = {}; for (const [s, id, e] of D.top) { const two = s === 'finger' || s === 'trinket'; n[s] = (n[s] || 0) + 1; g[two ? s + n[s] : s] = [id, (D.ench[s] || []).some(x => x.i === e) ? e : 0]; } return g; };
-const fresh = () => ({ gear: mostGear(), talents: { ...T13 }, buffs: Object.fromEntries(BUFFS.map(b => [b[0], 1])), cons: Object.fromEntries(CONS.map(b => [b[0], 1])), race: 'nightelf', innervates: 'auto', activity: null, iterations: 1000, length: 240, raid: 'hyjal', mode: 'mix', mix: null, list: LIST.map(a => ({ ...a })), tab: 'gear', ref: null });
+const fresh = () => ({ gear: mostGear(), talents: { ...T13 }, buffs: Object.fromEntries(BUFFS.map(b => [b[0], 1])), cons: Object.fromEntries(CONS.map(b => [b[0], 1])), race: 'nightelf', innervates: 'auto', activity: null, iterations: 1000, length: 240, raid: 'hyjal', mode: 'mix', mix: null, list: LIST.map(a => ({ ...a })), tab: 'gear', ref: null, pref: {} });
 let S = fresh();
 const merge = o => { if (!o || typeof o !== 'object') return; const f = fresh(); for (const k in f) if (o[k] !== undefined) f[k] = o[k]; for (const s in f.gear) if (!f.gear[s] || (f.gear[s][0] && !ITEM.has(f.gear[s][0]))) f.gear[s] = [0, 0]; f.list = (f.list || []).filter(a => SP[a.spell]); S = f; };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} self.claude?.hot?.snapshot(() => S); };
@@ -109,7 +109,7 @@ function drawDots() {
 const itemLine = it => it.t.map((v, i) => v ? `${v} ${STN[i]}` : '').filter(Boolean).join(', ') + (it.f ? (it.t.some(Boolean) ? '. ' : '') + FXT[it.f] : '');
 const weights = () => S_w || { hp: 1, int: 1.5, spi: 1.9, mp5: 2.5, crit: 1, haste: 1 }; let S_w = null, picking = null, simmed = {};
 const score = it => it.t.reduce((a, v, i) => a + v * (weights()[SK[i]] || 0), 0);
-let own = null, pick = 'head', sel = 0, pq = '', pall = false, noRaid = false, byWh = false; const LEFT = ['head', 'neck', 'shoulder', 'back', 'chest', 'wrist', 'hands'], RIGHT = ['waist', 'legs', 'feet', 'finger1', 'finger2', 'trinket1', 'trinket2'], BOT = ['weapon', 'offhand', 'idol'];
+let undo = null, own = null, pick = 'head', sel = 0, pq = '', pall = false, noRaid = false, byWh = false; const LEFT = ['head', 'neck', 'shoulder', 'back', 'chest', 'wrist', 'hands'], RIGHT = ['waist', 'legs', 'feet', 'finger1', 'finger2', 'trinket1', 'trinket2'], BOT = ['weapon', 'offhand', 'idol'];
 const slName = s => SLOTS.find(x => x[0] === s)[1], twoH = () => ITEM.get(S.gear.weapon[0])?.h;
 function drawSlots() {
   const one = s => { const off = s === 'offhand' && twoH(), it = off ? null : ITEM.get((S.gear[s] || [0])[0]), r = it ? rankOf(it) : 0, t = tier(r);
@@ -130,22 +130,28 @@ function drawPick() {
   const E = D.ench[k]; $('enW').hidden = !(E && ITEM.get(cur)) || (pick === 'offhand' && twoH()); if (E) $('en').innerHTML = '<option value="0">No enchant</option>' + E.map(e => `<option value="${e.i}" ${e.i === S.gear[pick][1] ? 'selected' : ''}>${esc(e.f ? 'Insight: doubles Spirit for 10 s' : e.n)}</option>`).join('');
   drawPanel(other);
 }
+// put an item on; the previous one can be put back from the panel
+function equip(id, en) {
+  const old = S.gear[pick], res = simmed[pick]; if (old[0] === id) return; undo = { s: pick, id: old[0], en: old[1], to: id }; S.gear[pick] = [id, en ?? (old[1] || (id && D.ench[kind(pick)]?.[0].i) || 0)];
+  simmed = {}; if (res && id && old[0]) { const b = res[id]; if (b) { const q = v => ((1 + v / 100) / (1 + b[0] / 100) - 1) * 100; simmed[pick] = Object.fromEntries([...Object.entries(res).filter(([k]) => +k !== id).map(([k, v]) => [k, [q(v[0]), v[1]]]), [old[0], [q(0), b[1]]]]); } }
+  drawSlots(); drawPick(); changed();
+}
 function drawPanel(other) {
-  const p = $('pan'), i = ITEM.get(sel); p.hidden = !i; $('char').classList.toggle('p', !!i); if (!i) return; const cur = ITEM.get(S.gear[pick][0]), worn = cur === i, r = own && !pq ? own.get(i.i) || 0 : rankOf(i), SN = ['Healing power', 'Intellect', 'Spirit', 'Mana per 5 s', 'Crit rating', 'Haste rating'];
+  const p = $('pan'), i = ITEM.get(sel); p.hidden = !i; $('char').classList.toggle('p', !!i); if (!i) return; const now = ITEM.get(S.gear[pick][0]), worn = now === i, back = worn && undo && undo.s === pick && undo.to === i.i, cur = back ? ITEM.get(undo.id) : now, gA = back ? { ...S.gear, [pick]: [undo.id, 0] } : S.gear, gB = back ? S.gear : { ...S.gear, [pick]: [i.i, 0] }, r = own && !pq ? own.get(i.i) || 0 : rankOf(i), SN = ['Healing power', 'Intellect', 'Spirit', 'Mana per 5 s', 'Crit rating', 'Haste rating'];
   const KN = { weapon: { 8: 'Staff', 4: 'Mace', 2: 'Dagger', 3: 'Fist weapon' }[i.w], offhand: 'Off hand', idol: 'Idol', finger: 'Ring', trinket: 'Trinket' }[i.s] || slName(i.s), d = simmed[pick]?.[i.i];
   const row = (a, b, c = '') => `<div class="l"><span>${a}</span><b class="${c}">${b}</b></div>`; let h = `<button class="x" id="pX" aria-label="Close">×</button><div class="h" style="--e:var(--${i.q >= 4 ? 'top' : i.q === 3 ? 'good' : 'line'})">${whLink(`<button class="pi" data-ti="${i.i}" aria-label="${esc(i.n)}">${itIcon(i)}</button>`, `item=${i.i}`, wornPcs(i))}<div><b class="q${i.q}" style="font-size:18px;line-height:1.2;display:block">${esc(i.n)}</b><span class="dim">${KN}, item level ${i.l}</span></div></div>`;
   h += `<div class="l"><span style="color:var(--${tier(r)});font-weight:700">${r === 1 ? 'Best in slot' : r ? 'Rank ' + r : 'Not ranked'}${own && !pq && r ? ' in your setup' : ''}</span>${i.wr ? `<span class="dim">Wowhead: ${i.wr[1]}, ${i.wr[0]} of ${D.items.filter(x => x.s === i.s && x.wr && !!x.h === !!i.h).length}</span>` : '<span class="dim">Not in Wowhead\'s list</span>'}${d ? `<b class="${d[0] >= 0 ? 'up' : 'dn'}">${sg(d[0])}% ±${d[1].toFixed(1)}</b>` : ''}</div>`;
-  const cmp = !worn && cur && !(pick === 'offhand' && twoH());
-  h += `<h3>${cmp ? 'Would replace' : 'Stats'}</h3>` + (cmp ? `<span class="q${cur.q}">${esc(cur.n)}</span>` : '') + '<div>' + i.t.map((v, x) => { const df = cmp ? v - cur.t[x] : v; return df ? row(SN[x], cmp ? (df > 0 ? '+' : '−') + Math.abs(df) : v, cmp ? (df > 0 ? 'up' : 'dn') : '') : ''; }).join('') + '</div>';
+  const cmp = (back || !worn) && cur && !(pick === 'offhand' && twoH());
+  h += `<h3>${cmp ? (back ? 'Replaced' : 'Would replace') : 'Stats'}</h3>` + (cmp ? `<span class="q${cur.q}">${esc(cur.n)}</span>` : '') + '<div>' + i.t.map((v, x) => { const df = cmp ? v - cur.t[x] : v; return df ? row(SN[x], cmp ? (df > 0 ? '+' : '−') + Math.abs(df) : v, cmp ? (df > 0 ? 'up' : 'dn') : '') : ''; }).join('') + '</div>';
   if (i.x) h += `<p class="dim">${esc(i.x)}.</p>`; if (i.f && FXT[i.f]) h += `<p class="up">${FXT[i.f]}</p>`; if (cmp && cur.f && FXT[cur.f]) h += `<p class="dn">Lost: ${FXT[cur.f]}</p>`;
   const line = (id, n, c, pre) => `<p class="${c}">${pre}${n} pieces: ${bonTxt(HS.SETS[id].b[n])}</p>`; let st = '';
-  if (worn) { if (i.e) { const n = setCount(S.gear)[i.e]; st = row(esc(HS.SETS[i.e].name), `${n} worn`) + Object.keys(HS.SETS[i.e].b).map(z => line(i.e, z, n >= z ? 'up' : 'faint', '')).join(''); } }
-  else for (const x of setDiff(S.gear, { ...S.gear, [pick]: [i.i, 0] })) st += row(esc(HS.SETS[x.id].name), `${x.from} → ${x.to}`) + x.won.map(n => line(x.id, n, 'up', 'Gained, ')).join('') + x.lost.map(n => line(x.id, n, 'dn', 'Lost, ')).join('') + (x.won.length || x.lost.length ? '' : '<p class="dim">No bonus changes.</p>');
+  if (worn && !back) { if (i.e) { const n = setCount(S.gear)[i.e]; st = row(esc(HS.SETS[i.e].name), `${n} worn`) + Object.keys(HS.SETS[i.e].b).map(z => line(i.e, z, n >= z ? 'up' : 'faint', '')).join(''); } }
+  else for (const x of setDiff(gA, gB)) st += row(esc(HS.SETS[x.id].name), `${x.from} → ${x.to}`) + x.won.map(n => line(x.id, n, 'up', 'Gained, ')).join('') + x.lost.map(n => line(x.id, n, 'dn', 'Lost, ')).join('') + (x.won.length || x.lost.length ? '' : '<p class="dim">No bonus changes.</p>');
   if (st) h += `<h3>Set</h3><div>${st}</div>`;
   h += `<h3>Where to get it</h3><p>${esc(i.z || 'The item database lists no source yet.')}</p>${WEB ? `<a href="https://www.wowhead.com/forever/item=${i.i}" target="_blank" rel="noopener">See it on Wowhead</a>` : ''}<p class="dim">${i.u ? `Worn in ${i.u} of ${D.bench.length} logged kills.` : i.wr ? 'No logged druid wore it yet.' : 'No logged druid wore it. It may not be obtainable yet.'}</p>`;
-  h += `<div class="a">${worn ? '<button class="rb" id="pOff">Take off</button>' : `<button class="rb" id="pOn" ${i.i === other ? 'disabled' : ''}>Equip</button>`}</div>`; p.innerHTML = h;
+  h += `<div class="a">${worn ? (back ? `<button class="rb" id="pBack">${cur ? 'Put the old one back' : 'Undo'}</button>` : '') + (back && cur ? '' : '<button class="rb" id="pOff">Take off</button>') : `<button class="rb" id="pOn" ${i.i === other ? 'disabled' : ''}>Equip</button>`}</div>`; p.innerHTML = h;
   $('pX').onclick = () => { const b = document.querySelector(`#rows [data-i="${sel}"]`), id = sel; sel = 0; drawPick(); document.querySelector(`#rows [data-i="${id}"]`)?.focus(); };
-  const eq = id => { S.gear[pick] = [id, S.gear[pick][1] || (id && D.ench[kind(pick)]?.[0].i) || 0]; simmed = {}; drawSlots(); drawPick(); changed(); ($('pOff') || $('pOn'))?.focus(); }; if (worn) $('pOff').onclick = () => eq(0); else $('pOn').onclick = () => eq(i.i);
+  if ($('pOff')) $('pOff').onclick = () => { equip(0); drawPick(); }; if ($('pOn')) $('pOn').onclick = () => equip(i.i); if ($('pBack')) $('pBack').onclick = () => { const u = undo; equip(u.id, u.en); undo = null; sel = u.id; drawPick(); };
 }
 async function simPick() {
   const s = pick, b = $('pSim'), cur = S.gear[s][0], ids = [...$('rows').querySelectorAll('[data-i]')].map(x => +x.dataset.i).filter(i => i !== cur && !(/\d$/.test(s) && i === S.gear[kind(s) + (s.endsWith('1') ? 2 : 1)][0])).slice(0, 20), was = JSON.stringify(job()); if (!ids.length) return; b.disabled = true;
@@ -210,6 +216,55 @@ async function runV() { const b = $('runV'), it = Math.max(2500, S.iterations), 
   const J = [job({ iterations: it }), job({ iterations: it, add: { hp: 80 } }), ...rows.map(r => job({ iterations: it, ...r[2] }))], r = await many(J, (n, m) => b.textContent = `${n} of ${m}`), hp = (r[1].hps / r[0].hps - 1) / 80, out = rows.map((x, i) => [x[0], x[1], (1 - r[i + 2].hps / r[0].hps) * 100, x[3]]).sort((a, c) => c[2] - a[2]), e = 196 * r[0].se * Math.SQRT2 / r[0].hps;
   $('vNote').textContent = `Healing you would lose without it, at ${mmss(S.length)}. Margin of error about ±${e.toFixed(1)} points.`; $('vt').innerHTML = `<thead><tr><th>What</th><th>Worth</th><th>Same as healing power</th></tr></thead><tbody>${out.map(x => `<tr><td><div class="nm">${x[3]}<span><b>${esc(x[0])}</b><small>${esc(x[1])}</small></span></div></td><td>${Math.abs(x[2]) < e ? '<span class="dim">Too small to tell</span>' : sg(x[2]) + '%'}</td><td>${Math.abs(x[2]) < e ? '' : fmt(x[2] / 100 / hp)}</td></tr>`).join('')}</tbody>`; b.disabled = false; b.textContent = 'Calculate each piece'; }
 
+// ---------- tier sets: tick bonuses, then find the best gear that has them ----------
+const TIER = [
+  { id: 185, t: 'Tier 0', from: 'Dungeon drops', b: { 2: '+8 to all resistances', 3: '+18 healing and spell damage, +30 attack power', 4: 'When hit, 5% chance to move 10% faster for 8 s', 5: 'Casts can restore 200 mana, about once a minute', 6: '8 mana per 5 s' } },
+  { id: 1667, t: 'Tier 0.5', from: 'Upgrade quests and vendor', b: { 2: '+8 to all resistances', 3: '8 mana per 5 s', 4: 'Casts can restore 200 mana, about once a minute', 5: 'When hit, 5% chance to move 10% faster for 8 s', 6: '+23 healing and spell damage' } },
+  { id: 2112, t: 'Tier 1', from: 'Hyjal Summit, The Barrow Deeps and Onyxia. Four pieces also have a weaker crafted version', b: { 2: '+10 Spirit', 3: 'Rebirth reaches 15 yards further and costs half the mana', 4: '+26 healing', 5: 'Swiftmend cooldown −3 s' } }];
+const ARM = ['head', 'shoulder', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet'];
+let tsNR = false, tsRes = null, tsMsg = '', tsBusy = false;
+const need = () => { const o = {}; for (const x of TIER) { const v = (S.pref[x.id] || []).filter(n => x.b[n]); if (v.length) o[x.id] = Math.max(...v); } return o; };
+const pieces = (id, s) => D.items.filter(i => i.e === id && i.s === s && i.t[0] > 0).sort((a, b) => score(b) - score(a)); // the healing pieces of a set in one slot
+const okPc = i => !(tsNR && RAID.test(i.z || ''));
+const setName = id => HS.SETS[id].name;
+// can the ticked sets share the eight armour slots?
+const fits = N => { const ids = Object.keys(N), go = (k, left) => { if (Object.values(left).every(v => v <= 0)) return true; if (k === 8) return false; if (go(k + 1, left)) return true; for (const id of ids) if (left[id] > 0 && pieces(+id, ARM[k]).some(okPc) && go(k + 1, { ...left, [id]: left[id] - 1 })) return true; return false; }; return go(0, { ...N }); };
+const fitsRaid = N => { const o = tsNR; tsNR = false; const v = fits(N); tsNR = o; return v; };
+function drawSets() {
+  if (S.tab !== 'sets') return; const N = need(), cnt = setCount(S.gear), foc = document.activeElement?.id;
+  $('tsCards').innerHTML = TIER.map(x => { const have = cnt[x.id] || 0, w = N[x.id] || 0, pk = S.pref[x.id] || [];
+    return `<div class="card ts"><div class="hd"><h2>${esc(setName(x.id))}</h2><span class="dim">${x.t}</span></div><div class="pcs">${ARM.map(s => { const L = pieces(x.id, s), on = L.find(i => i.i === S.gear[s][0]), i = on || L[0]; return i ? whLink(`<button class="pi${on ? '' : ' off'}" data-ti="${i.i}" data-go="${s}" aria-label="${esc(i.n)}${on ? ', worn' : ''}" style="--e:var(--${on ? 'gold' : 'line'})">${itIcon(i)}</button>`, `item=${i.i}`, wornPcs(i)) : ''; }).join('')}</div><p class="dim">${have} worn now. ${x.from}.</p><div class="bl">${Object.entries(x.b).map(([n, d]) => { const m = !!HS.SETS[x.id].b[n], tick = pk.includes(+n), inc = !tick && w > +n; return `<label class="k${have >= +n ? ' act' : ''}"><input type="checkbox" id="ts-${x.id}-${n}" data-id="${x.id}" data-n="${n}" ${tick ? 'checked' : ''}><b>${n}</b><span>${esc(d)}${inc ? '<small>Included with your choice</small>' : m ? '' : '<small>Doesn\'t change healing in the sim</small>'}</span></label>`; }).join('')}</div></div>`; }).join('');
+  const ks = Object.keys(N), sum = ks.reduce((a, k) => a + N[k], 0), ok = ks.length && fits(N);
+  $('tsNeed').innerHTML = !ks.length ? 'Tick the bonuses you want. Smaller bonuses of the same set come with them.' : `You prefer ${ks.map(k => `<b class="gold">${N[k]} pieces of ${esc(setName(k))}</b>`).join(' and ')}: ${sum} of 8 armor slots.${ok ? '' : ` <span class="dn">${tsNR && fitsRaid(N) ? 'That needs raid items.' : 'These don\'t fit together. Untick one.'}</span>`}`;
+  $('tsGo').disabled = !ok || tsBusy; if (!tsBusy) $('tsGo').textContent = 'Find the best gear'; $('tsNR').checked = tsNR; $('tsMsg').textContent = tsMsg;
+  const R = tsRes; $('tsOut').hidden = !R; if (R) { const pc = (a, b) => (a / b - 1) * 100, d = pc(R.hps, R.free), y = pc(R.hps, R.now), c = setCount(R.g), er = 196 * R.se * Math.SQRT2 / R.hps;
+    $('tsOut').innerHTML = `<div class="hd"><h2>Best gear with ${Object.entries(R.N).map(([k, n]) => `${n} pieces of ${esc(setName(k))}`).join(' and ')}</h2><button class="rb" id="tsWear">Wear this gear</button></div><div class="kv"><div><span class="dim">Healing at ${mmss(R.len)}</span><b>${fmt(R.hps)} HPS</b></div><div><span class="dim">Against the best gear without a preference</span><b class="${d < -er ? 'dn' : d > er ? 'up' : ''}">${Math.abs(d) < er ? 'About the same' : sg(d) + '%'}</b></div><div><span class="dim">Against what you wear now</span><b class="${y < -er ? 'dn' : y > er ? 'up' : ''}">${Math.abs(y) < er ? 'About the same' : sg(y) + '%'}</b></div></div><p class="dim">Set pieces: ${Object.entries(c).map(([k, n]) => `${n} ${esc(setName(k))}`).join(', ')}. Margin of error about ±${er.toFixed(1)}%.${R.nr ? ' Without raid items.' : ''}</p><div class="tg2">${SLOTS.map(([s, n]) => { const i = ITEM.get(R.g[s][0]); if (!i || (s === 'offhand' && ITEM.get(R.g.weapon[0])?.h)) return ''; const pcs = i.e && R.N[i.e], w = S.gear[s][0] === i.i; return whLink(`<button class="wr" data-go="${s}" data-gi="${i.i}" data-ti="${i.i}" style="--e:var(--${i.q >= 4 ? 'top' : i.q === 3 ? 'good' : 'line'})">${itIcon(i)}<span><span class="n q${i.q}">${esc(i.n)}</span><small>${n}, item level ${i.l}${pcs ? ' · <span class="gold">set piece</span>' : ''}${w ? ' · <span class="up">worn</span>' : ''}</small></span></button>`, `item=${i.i}`, `&amp;pcs=${SLOTS.map(([z]) => ITEM.get(R.g[z][0])).filter(q => q?.e && q.e === i.e).map(q => q.i).join(':')}`); }).join('')}</div>`;
+    $('tsWear').onclick = () => { S.gear = Object.fromEntries(Object.entries(R.g).map(([s, v]) => [s, [...v]])); sel = 0; simmed = {}; drawSlots(); drawPick(); changed(); drawSets(); }; }
+  if (/^ts-/.test(foc || '')) $(foc)?.focus({ preventScroll: true });
+}
+async function findSets() {
+  const N = need(), nr = tsNR, ids = Object.keys(N).map(Number), len = S.length, stamp = () => JSON.stringify([job({ gear: S.gear }), S.pref, tsNR]), st = stamp(), stop = () => { if (stamp() !== st) { tsMsg = 'You changed something, so the search stopped. Start it again.'; throw 0; } };
+  tsBusy = true; tsMsg = ''; tsRes = null; drawSets(); const B = $('tsGo'), say = x => B.textContent = x, sg1 = n => /Signet of Resolve/.test(n) ? 'sig' : n;
+  const free = bestGear(nr); for (const s in free) free[s] = [free[s][0], S.gear[s]?.[1] || free[s][1]]; const put = (g, s, id) => ({ ...g, [s]: [id, g[s][1]] }), ev = async (L, it, tag) => { stop(); const x = await many(L.map(g => job({ gear: g, iterations: it })), (a, b) => say(`${tag} ${a} of ${b}`)); stop(); return x; }, enough = g => { const c = setCount(g); return ids.every(i => (c[i] || 0) >= N[i]); };
+  try {
+    // 1: what each set piece costs in its slot
+    const Q = []; for (const s of ARM) for (const id of ids) for (const i of pieces(id, s).filter(okPc).slice(0, 2)) Q.push([s, id, i.i]);
+    const r = await ev([free, ...Q.map(([s, , i]) => put(free, s, i))], 1000, 'Pieces'), base = r[0].hps, loss = {}; Q.forEach(([s, id, i], k) => { const l = base - r[k + 1].hps, o = (loss[s] ??= {}); if (!o[id] || l < o[id][0]) o[id] = [l, i]; });
+    // 2: the cheapest ways to spread the pieces over the slots
+    const best = []; (function go(k, left, tot, g) { if (best.length >= 12 && tot > best[11][0]) return; if (k === 8) { if (enough(g)) { best.push([tot, g]); best.sort((a, b) => a[0] - b[0]); best.length = Math.min(12, best.length); } return; } go(k + 1, left, tot, g); for (const id of ids) { const x = loss[ARM[k]]?.[id]; if (x && left[id] > 0) go(k + 1, { ...left, [id]: left[id] - 1 }, tot + x[0], put(g, ARM[k], x[1])); } })(0, { ...N }, 0, free);
+    if (!best.length) { tsMsg = 'No gear in the list has these bonuses together.'; throw 0; }
+    const r2 = await ev(best.map(x => x[1]), 2000, 'Combinations'); let g = best[r2.reduce((a, x, i) => x.hps > r2[a].hps ? i : a, 0)][1];
+    // 3: refit the other slots around the bonuses
+    for (const s of ['weapon', 'offhand', 'idol', 'trinket1', 'trinket2', 'finger1', 'finger2', 'neck', 'back', ...ARM]) { if (s === 'offhand' && ITEM.get(g.weapon[0])?.h) continue; const k = kind(s), o = /\d$/.test(s) ? ITEM.get(g[k + (s.endsWith('1') ? 2 : 1)][0]) : null;
+      const C = [...listOf(k, nr).filter(i => !/^Rank 14/.test(i.z || '')).slice(0, 5), ...ids.flatMap(id => pieces(id, k).filter(okPc).slice(0, 2))].filter((i, n, L) => L.indexOf(i) === n && i.i !== g[s][0] && !(o && sg1(o.n) === sg1(i.n))).map(i => put(g, s, i.i)).filter(enough); if (!C.length) continue;
+      const x = await ev([g, ...C], 1000, `Checking ${slName(s).toLowerCase()},`); let m = 0; x.forEach((q, i) => { if (q.hps > x[m].hps * (m ? 1 : 1.0005)) m = i; }); if (m) g = C[m - 1]; }
+    const f = await ev([g, free, S.gear], 5000, 'Final check'); tsRes = { g, N, nr, len, hps: f[0].hps, se: f[0].se, free: f[1].hps, now: f[2].hps };
+  } catch (e) { if (e !== 0) { tsMsg = 'The search failed. Try again.'; console.error(e); } }
+  tsBusy = false; drawSets(); if (tsRes && S.tab === 'sets') $('tsOut').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+$('tsCards').onchange = e => { const { id, n } = e.target.dataset; if (!id) return; const L = new Set(S.pref[id] || []); e.target.checked ? L.add(+n) : L.delete(+n); S.pref = { ...S.pref, [id]: [...L] }; tsRes = null; tsMsg = ''; save(); drawSets(); };
+$('tsNR').onchange = e => { tsNR = e.target.checked; tsRes = null; tsMsg = ''; drawSets(); }; $('tsGo').onclick = findSets;
+$('t-sets').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; pick = b.dataset.go; sel = +b.dataset.ti; pq = ''; noRaid = false; pall = pall || preOf(sel) == null; drawSlots(); drawPick(); show('gear'); scrollTo(0, 0); });
 // ---------- side by side with Wowhead's ranking ----------
 const WS = [['head', 'Head'], ['neck', 'Neck'], ['shoulder', 'Shoulders'], ['back', 'Back'], ['chest', 'Chest'], ['wrist', 'Wrists'], ['hands', 'Hands'], ['waist', 'Waist'], ['legs', 'Legs'], ['feet', 'Feet'], ['finger', 'Rings'], ['trinket', 'Trinkets'], ['weapon1', 'One-handers'], ['offhand', 'Off hands'], ['weapon2', 'Two-handers'], ['idol', 'Idols']];
 let wsl = 'head', wall = false; const whMin = () => Math.min(5, Math.max(1, Math.round(S.length / 60)));
@@ -235,7 +290,7 @@ $('wAll').onchange = e => { wall = e.target.checked; drawWh(); };
 $('wList').onpointerover = e => { if (e.pointerType === 'mouse') whHi(e.target.closest('[data-w]')?.dataset.w); }; $('wList').onpointerleave = () => whHi(); $('wList').addEventListener('focusin', e => whHi(e.target.dataset.w));
 $('wList').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; const i = ITEM.get(+b.dataset.w); pick = /finger|trinket/.test(i.s) ? i.s + (S.gear[i.s + '2'][0] === i.i ? 2 : 1) : i.s; sel = i.i; pq = ''; noRaid = false; drawSlots(); drawPick(); show('gear'); scrollTo(0, 0); document.querySelector(`#rows [data-i="${i.i}"]`)?.scrollIntoView({ block: 'nearest' }); };
 // ---------- wiring ----------
-function show(t) { if (!TABS.some(x => x[0] === t)) t = 'gear'; S.tab = t; for (const [k] of TABS) { $('t-' + k).hidden = k !== t; $('tab-' + k).setAttribute('aria-selected', k === t); } save(); if (t === 'results') drawMana(); if (t === 'wh') drawWh(); }
+function show(t) { if (!TABS.some(x => x[0] === t)) t = 'gear'; S.tab = t; for (const [k] of TABS) { $('t-' + k).hidden = k !== t; $('tab-' + k).setAttribute('aria-selected', k === t); } save(); if (t === 'results') drawMana(); if (t === 'wh') drawWh(); if (t === 'sets') drawSets(); }
 function all() { for (const k of ['length', 'raid', 'innervates', 'iterations']) $(k).value = S[k]; drawSlots(); drawPick(); drawStats(); drawTrees(); drawRace(); checks('buffs', BUFFS, 'buffs'); checks('cons', CONS, 'cons'); drawRot(); drawW(null); show(S.tab); }
 $('tabs').innerHTML = TABS.map(([k, n]) => `<button role="tab" id="tab-${k}" data-t="${k}">${n}</button>`).join('');
 $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); }; $('run').onclick = go;
@@ -251,7 +306,7 @@ $('mode').onclick = e => { const m = e.target.dataset.m; if (m) { S.mode = m; dr
 $('rot').onclick = e => { const d = e.target.dataset, id = e.target.id; if (id === 'mixR') S.mix = null; else if (id === 'lAdd') S.list.push({ spell: 'rej10', max: 5, every: 0, manaAbove: 0 }); else if (id === 'lReset') S.list = LIST.map(a => ({ ...a })); else if (d.mv) { const [i, v] = d.mv.split(',').map(Number); if (!v) S.list.splice(i, 1); else if (S.list[i + v]) [S.list[i], S.list[i + v]] = [S.list[i + v], S.list[i]]; } else return; drawRot(); changed(); };
 $('rot').onchange = e => { const d = e.target.dataset; if (d.mx) { S.mix = { ...(S.mix || prof().mix), [d.mx]: Math.max(0, +e.target.value || 0) }; } else if (d.l) S.list[d.l][d.p] = d.p === 'spell' ? e.target.value : Math.max(0, +e.target.value || 0); drawRot(); changed(); };
 $('doll').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; pick = b.dataset.s; pq = ''; sel = 0; if (pick === 'offhand' && twoH()) pick = 'weapon'; drawSlots(); drawPick(); $('rows').scrollTop = 0; $('s-' + pick).focus({ preventScroll: true }); if (innerWidth <= 720) $('lst').scrollIntoView({ block: 'start' }); };
-$('rows').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const top = $('rows').scrollTop; sel = +b.dataset.i; drawPick(); $('rows').scrollTop = top; if (innerWidth <= 1080) $('pan').scrollIntoView({ block: 'nearest' }); };
+$('rows').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const id = +b.dataset.i, top = $('rows').scrollTop, oth = /\d$/.test(pick) ? S.gear[kind(pick) + (pick.endsWith('1') ? 2 : 1)][0] : 0; sel = id; if (id !== S.gear[pick][0] && id !== oth) equip(id); else { undo = null; drawPick(); } $('rows').scrollTop = top; document.querySelector(`#rows [data-i="${id}"]`)?.focus({ preventScroll: true }); if (innerWidth <= 720) $('pan').scrollIntoView({ block: 'nearest' }); };
 $('pQ').oninput = e => { pq = e.target.value; drawPick(); }; $('pA').onchange = e => { pall = e.target.checked; drawPick(); }; $('pR').onchange = e => { noRaid = e.target.checked; drawPick(); }; $('pSim').onclick = simPick; $('oS').onclick = () => { byWh = false; drawPick(); }; $('oW').onclick = () => { byWh = true; drawPick(); };
 $('en').onchange = e => { S.gear[pick] = [S.gear[pick][0], +e.target.value]; simmed = {}; drawPick(); changed(); };
 // ---------- tooltips ----------
@@ -275,7 +330,7 @@ function blp(buf) {
       for (let i = 0; i < 16; i++) { const X = x + i % 4, Y = y + (i >> 2); if (X < w && Y < h) { const c = C[bits >>> i * 2 & 3], z = (Y * w + X) * 4; out[z] = c[0]; out[z + 1] = c[1]; out[z + 2] = c[2]; out[z + 3] = 255; } } } }
   else throw Error('format'); return new ImageData(out, w, h);
 }
-const redraw = () => { appIcons(); drawSlots(); drawPick(); drawTrees(); drawRace(); checks('buffs', BUFFS, 'buffs'); checks('cons', CONS, 'cons'); drawRot(); drawResults(); drawWh(); $('icX').hidden = !Object.keys(REAL).length; };
+const redraw = () => { appIcons(); drawSlots(); drawPick(); drawTrees(); drawRace(); checks('buffs', BUFFS, 'buffs'); checks('cons', CONS, 'cons'); drawRot(); drawResults(); drawWh(); drawSets(); $('icX').hidden = !Object.keys(REAL).length; };
 $('icB').onclick = () => $('icF').click();
 $('icF').onchange = async e => {
   const want = new Set([...D.items.map(i => i.k), ...Object.values(WI), ...Object.values(TW)].filter(Boolean)), F = [...e.target.files].map(f => [f.name.toLowerCase().replace(/\.(blp|png)$/, ''), f]).filter(([n, f]) => want.has(n) && /\.(blp|png)$/i.test(f.name)); e.target.value = ''; const M = $('icM');
