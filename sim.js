@@ -92,7 +92,7 @@ function fight(c, st, R, out) {
   const ev = Heap(), rej = new Array(N).fill(null), rg = new Array(N).fill(null);
   let now = 0, mana = st.mana, lastCast = -9, cc = 0, omenICD = 0, serial = 0, ns = 0, nsCD = 0, smCD = 0, wgCD = 0, tqCD = 0, ngUntil = -1;
   let potCD = 0, runeCD = 0, innUntil = -1, innLeft = c.innervates == null ? 1 : c.innervates, innNext = 0, nInn = 0;
-  let insight = -1, insightCD = 0, dragon = -1, serenity = -1, serCD = 0, elune = -1, eluneCD = 0, ley = -1, leyCD = 0, burst = -1, burstCD = 0, windUntil = -1, windCD = 0, tapUntil = -1, tapCD = 0, manaICD = 0;
+  let insight = -1, insightCD = 0, dragon = -1, serenity = -1, serCD = 0, elune = -1, eluneCD = 0, ley = -1, leyCD = 0, burst = -1, burstCD = 0, windUntil = -1, windCD = 0, sigCD = 0, recCD = 0, tapUntil = -1, tapCD = 0, manaICD = 0;
   const buckets = out.tl, bw = out.bw, src = out.src;
 
   const spirit = () => (st.spiBase + (now < dragon ? 150 : 0) + (now < serenity ? 72 : 0)) * st.sm * (now < insight ? 2 : 1);
@@ -123,6 +123,8 @@ function fight(c, st, R, out) {
     const miss = st.mana - mana;
     if (k.potion && now >= potCD && miss >= 2250) { gain('potion', 1350 + 900 * R()); potCD = now + 120; out.pots++; }
     if (k.rune && now >= runeCD && miss >= 1500) { gain('rune', 900 + 600 * R()); runeCD = now + 120; out.runes++; }
+    if (fx.has('sigil') && now >= sigCD && miss > 500) { gain('trinket', 400); sigCD = now + 180; }
+    if (fx.has('recomb') && now >= recCD && miss > 400) { gain('trinket', 228 + 152 * R()); recCD = now + 300; }
     if (fx.has('wind') && now >= windCD && miss > 700) { windUntil = now + 10; windCD = now + 900; }
     if (fx.has('mindtap') && now >= tapCD && miss > 1300) { tapUntil = now + 10; tapCD = now + 420; }
     if (fx.has('burst') && now >= burstCD && miss > 600) { burst = now + 10; burstCD = now + 360; }
