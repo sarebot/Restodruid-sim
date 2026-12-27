@@ -25,6 +25,7 @@ table{border-collapse:collapse;width:100%}th{font-weight:600;color:var(--gold);t
 .ic{display:block;position:relative;width:var(--z,40px);height:var(--z,40px);flex:none;border:2px solid var(--e,var(--line));background:radial-gradient(circle at 35% 25%,color-mix(in srgb,var(--d) 55%,var(--l)),var(--d) 62%,#050404);box-shadow:inset 0 0 6px #000;overflow:hidden}.ic svg{position:absolute;inset:7%;width:86%;height:86%;fill:var(--l);filter:drop-shadow(1px 2px 1px #000c)}.ic img{width:100%;height:100%;display:block;object-fit:cover;transform:scale(1.16)}.off .ic{filter:grayscale(1) brightness(.55)}
 .q0,.q1{color:#d9d1c2}.q2{color:#5fdc4b}.q3{color:#4b9bff}.q4{color:var(--top)}.q5{color:#ff9f40}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+a[role=button]{color:inherit;text-decoration:none;cursor:pointer}.pi{background:none;border:0;padding:0;min-height:0;flex:none;align-self:start}
 </style></head><body>
 <style>
 #win{max-width:1280px;margin:16px auto;background:var(--bg);border:3px solid #8a6a33;outline:1px solid #000;box-shadow:inset 0 0 0 2px #1a120a,inset 0 0 0 3px #5b4524,0 12px 50px #000;border-radius:6px}
@@ -64,7 +65,7 @@ main{padding:6px 18px 24px}section{display:grid;gap:16px}.hd{display:flex;flex-w
 #talB{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:66px}#trees{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 .tr{border:1px solid var(--line);background:var(--b);padding:10px 0 16px}.tr h3{display:flex;justify-content:space-between;padding:0 16px 10px;border-bottom:1px solid var(--soft)}.gr{position:relative;width:280px;height:504px;margin:12px auto 0}.gr>svg{position:absolute;inset:0;width:100%;height:100%}
 .tl{all:unset;position:absolute;width:48px;height:48px;cursor:pointer;--z:48px;--e:#5b5b5b}.tl:focus-visible{outline:2px solid #fff}.tl.can{--e:#3fc43f}.tl.full{--e:var(--gold)}.tl.no .ic{filter:grayscale(1) brightness(.5)}.tl b{position:absolute;right:-7px;bottom:-7px;background:#0a0808;border:1px solid var(--line);font-size:13px;line-height:1;padding:3px 4px;color:#3fdc3f}.tl.full b{color:var(--gold)}.tl.no b{color:#8a8a8a}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 8px}.bf{background:none;border:0;display:grid;justify-items:center;gap:6px;padding:6px 2px;font-size:14px;line-height:1.2;align-content:start;--z:52px;--e:var(--gold)}.bf.off{color:var(--faint);--e:var(--line)}.bf:hover{background:var(--hov)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 8px}a.bf{color:var(--ink);text-align:center}a.bf.off{color:var(--faint)}.bf{background:none;border:0;display:grid;justify-items:center;gap:6px;padding:6px 2px;font-size:14px;line-height:1.2;align-content:start;--z:52px;--e:var(--gold)}.bf.off{color:var(--faint);--e:var(--line)}.bf:hover{background:var(--hov)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
 </style>
 <section id="t-talents" hidden><div class="hd"><h2>Talents <span class="dim" id="talSum"></span></h2><span><button class="lk" id="t13">13/0/38</button><button class="lk" id="t11">11/0/40</button><button class="lk" id="t0">Clear</button></span></div>
